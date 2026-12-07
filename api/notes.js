@@ -8,8 +8,8 @@ export default async function handler(request, response) {
     return response.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
   }
 
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const secretKey = process.env.SUPABASE_SECRET_KEY;
+  const supabaseUrl = process.env.SUPABASE_URL?.trim();
+  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
   if (!supabaseUrl || !secretKey) {
     return response.status(500).json({ error: 'SERVER_CONFIGURATION_MISSING' });
   }
@@ -23,7 +23,7 @@ export default async function handler(request, response) {
     const query = new URL('/rest/v1/learning_notes', baseUrl);
     query.searchParams.set('select', 'title,content');
     query.searchParams.set('order', 'created_at.asc');
-    stage = 'request';
+    stage = 'request-create';
     const upstream = await new Promise((resolve, reject) => {
       const upstreamRequest = httpsGet(query, {
         headers: {
@@ -31,6 +31,7 @@ export default async function handler(request, response) {
           Accept: 'application/json',
         },
       }, (upstreamResponse) => {
+        stage = 'response';
         let body = '';
         upstreamResponse.setEncoding('utf8');
         upstreamResponse.on('data', (chunk) => { body += chunk; });
@@ -45,6 +46,7 @@ export default async function handler(request, response) {
         upstreamRequest.destroy(timeout);
       });
       upstreamRequest.on('error', reject);
+      stage = 'request-wait';
     });
 
     if (upstream.status < 200 || upstream.status >= 300) {
