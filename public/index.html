@@ -16,6 +16,15 @@
     li { border: 1px solid #51667c; border-radius: 14px; padding: 17px 19px; background: #1a2a3d; }
     strong { display: block; font-size: 18px; margin-bottom: 5px; }
     li span { color: #bfd0e5; }
+    .auth-panel { margin: 24px 0; padding: 18px; border: 1px solid #51667c; border-radius: 14px; background: #172638; }
+    .auth-panel h2 { margin: 0 0 10px; font-size: 20px; }
+    .auth-panel form { display: grid; gap: 10px; }
+    .auth-panel label { display: grid; gap: 5px; font-weight: 600; }
+    .auth-panel input { box-sizing: border-box; width: 100%; padding: 11px 12px; border: 1px solid #60758d; border-radius: 8px; background: #0f1b29; color: #ecf4ff; font: inherit; }
+    .auth-panel button { padding: 11px 14px; border: 0; border-radius: 8px; background: #8ad8df; color: #10202b; font: inherit; font-weight: 700; cursor: pointer; }
+    .auth-panel button:disabled { opacity: .55; cursor: not-allowed; }
+    #auth-status { margin: 0 0 12px; color: #d5e3f3; }
+    #auth-message { min-height: 1.5em; margin: 10px 0 0; color: #ffd1d8; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
@@ -24,9 +33,104 @@
     <h1>점령된 자료실</h1>
     <p>아래 기록은 Supabase 학습 테이블에서 불러온 가상 자료입니다.</p>
     <div class="notice">이 단계의 자료 API는 로그인 없이 호출할 수 있습니다. 실제 개인정보나 비밀 자료를 넣지 마세요.</div>
+    <section class="auth-panel" aria-labelledby="auth-heading">
+      <h2 id="auth-heading">Supabase 계정 로그인</h2>
+      <p id="auth-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
+      <form id="login-form">
+        <label for="email">이메일</label>
+        <input id="email" name="email" type="email" autocomplete="username" required>
+        <label for="password">비밀번호</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button id="login-button" type="submit">로그인</button>
+      </form>
+      <button id="logout-button" type="button" hidden>로그아웃</button>
+      <p id="auth-message" role="alert" aria-live="assertive"></p>
+    </section>
     <ul id="notes" aria-live="polite"><li>가상 자료를 불러오는 중입니다.</li></ul>
   </main>
   <script type="module">
+    // Public browser configuration. Replace these two empty values with the
+    // Supabase Project URL and publishable key; never use the server secret key here.
+    const SUPABASE_URL = 'https://olpvrqqaugigolulvopc.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_rVRPJqRJQZcdAizjMwcQFQ_zTMavGMv';
+    const authStatus = document.querySelector('#auth-status');
+    const authMessage = document.querySelector('#auth-message');
+    const loginForm = document.querySelector('#login-form');
+    const loginButton = document.querySelector('#login-button');
+    const logoutButton = document.querySelector('#logout-button');
+    const passwordInput = document.querySelector('#password');
+
+    function showAuthError(error) {
+      authMessage.textContent = error?.message || '인증 요청을 완료하지 못했습니다.';
+    }
+
+    function renderAuthState(session) {
+      const user = session?.user;
+      authStatus.textContent = user
+        ? `로그인됨: ${user.email || '이메일 계정'}`
+        : '로그아웃 상태';
+      loginForm.hidden = Boolean(user);
+      logoutButton.hidden = !user;
+    }
+
+    async function initializeAuth() {
+      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+        authStatus.textContent = '로그아웃 상태';
+        authMessage.textContent = 'Supabase Project URL과 publishable key 설정이 필요합니다.';
+        loginButton.disabled = true;
+        return;
+      }
+
+      try {
+        const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.117.2');
+        const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        renderAuthState(data.session);
+        supabase.auth.onAuthStateChange((_event, session) => {
+          renderAuthState(session);
+          authMessage.textContent = '';
+        });
+
+        loginForm.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          authMessage.textContent = '';
+          loginButton.disabled = true;
+          try {
+            const { error: signInError } = await supabase.auth.signInWithPassword({
+              email: document.querySelector('#email').value.trim(),
+              password: passwordInput.value,
+            });
+            if (signInError) throw signInError;
+            passwordInput.value = '';
+          } catch (error) {
+            showAuthError(error);
+          } finally {
+            loginButton.disabled = false;
+          }
+        });
+
+        logoutButton.addEventListener('click', async () => {
+          authMessage.textContent = '';
+          logoutButton.disabled = true;
+          try {
+            const { error: signOutError } = await supabase.auth.signOut();
+            if (signOutError) throw signOutError;
+          } catch (error) {
+            showAuthError(error);
+          } finally {
+            logoutButton.disabled = false;
+          }
+        });
+      } catch (error) {
+        authStatus.textContent = '로그아웃 상태';
+        loginButton.disabled = true;
+        showAuthError(error);
+      }
+    }
+
+    void initializeAuth();
+
     const list = document.querySelector('#notes');
     try {
       const response = await fetch('/api/notes', { cache: 'no-store' });
@@ -50,3 +154,4 @@
   </script>
 </body>
 </html>
+
