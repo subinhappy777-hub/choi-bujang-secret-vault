@@ -6,7 +6,9 @@
 
 작업 폴더의 `sql/step-2-learning-notes.sql`을 Supabase SQL Editor에서 실행하면 `public.learning_notes`에 가상 메모를 넣습니다. 이 seed 파일은 메모 문장을 담으므로 공개 저장소에는 올리지 않습니다. `owner_id`는 외래키 없는 UUID 열이고, RLS가 켜져 있으며 `anon`과 `authenticated`에는 테이블 권한을 주지 않습니다.
 
-화면은 같은 출처의 `/api/notes` 서버 함수를 호출합니다. 함수는 Vercel 환경 변수 `SUPABASE_URL`과 서버 전용 `SUPABASE_SECRET_KEY`를 사용해 학습 테이블에서 제목과 내용을 읽습니다. 두 변수의 값을 소스 코드, 브라우저 파일, 응답 또는 로그에 넣지 마세요. Vercel 프로젝트 설정의 Environment Variables에 직접 등록하세요.
+Supabase Secret 키가 사용하는 `service_role`에는 서버 함수가 자료를 읽도록 `SELECT` 권한이 필요합니다. 권한만 추가하는 SQL은 [sql/step-2-service-role-read.sql](sql/step-2-service-role-read.sql)에 있으며, 네 메모 문장은 포함하지 않습니다.
+
+화면은 같은 출처의 `/api/notes` 서버 함수를 호출합니다. 함수는 Vercel 환경 변수 `SUPABASE_URL`과 서버 전용 `SUPABASE_SECRET_KEY`를 사용해 학습 테이블에서 제목과 내용을 읽습니다. 두 변수의 값을 소스 코드, 브라우저 파일, 응답 또는 로그에 넣지 마세요. 오류 로그에는 키나 오류 메시지 대신 코드 종류만 기록합니다. Vercel 프로젝트 설정의 Environment Variables에 직접 등록하세요.
 
 ## 공개 API의 현재 약점
 
@@ -25,3 +27,4 @@
 [AGENTS.md](AGENTS.md)를 먼저 읽히고 한 번에 한 제작 단위만 요청하세요. 이후 단계의 로그인, 허용 경로, 5단계의 원본 API 주소, 6단계 이후 정책 규칙은 해당 단계 원고와 계약에 맞춰 추가합니다. 비밀번호·토큰·서버 전용 키·실제 학생 기록을 코드, Git, 제출 묶음에 넣지 않습니다.
 
 `src/decider.mjs`와 `src/detect.mjs`의 로컬 시험은 반 엔진이나 운영 심판의 결과가 아닙니다. 1단계 이후 제출 묶음 계약 `aleph.defense.submission.v2`는 `scripts/bundle.mjs`에 남아 있으며, 코딩 도구가 해당 단계의 최신 배포 주소와 Git 원격을 맞춘 뒤 사용합니다.
+

@@ -28,6 +28,9 @@ export default async function handler(request, response) {
       .order('created_at', { ascending: true });
 
     if (error || !Array.isArray(data)) {
+      console.error('SUPABASE_NOTES_QUERY_FAILED', {
+        code: typeof error?.code === 'string' ? error.code : 'unknown',
+      });
       return response.status(502).json({ error: 'NOTES_UNAVAILABLE' });
     }
 
@@ -35,7 +38,11 @@ export default async function handler(request, response) {
       .filter((note) => typeof note.title === 'string' && typeof note.content === 'string')
       .map(({ title, content }) => ({ title, content }));
     return response.status(200).json({ notes });
-  } catch {
+  } catch (error) {
+    console.error('SUPABASE_NOTES_CLIENT_FAILED', {
+      name: error instanceof Error ? error.name : 'UnknownError',
+    });
     return response.status(502).json({ error: 'NOTES_UNAVAILABLE' });
   }
 }
+
