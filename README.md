@@ -8,7 +8,7 @@
 
 Supabase Secret 키가 사용하는 `service_role`에는 서버 함수가 자료를 읽도록 `SELECT` 권한이 필요합니다. 권한만 추가하는 SQL은 [sql/step-2-service-role-read.sql](sql/step-2-service-role-read.sql)에 있으며, 네 메모 문장은 포함하지 않습니다.
 
-화면은 같은 출처의 `/api/notes` 서버 함수를 호출합니다. 함수는 Vercel 환경 변수 `SUPABASE_URL`과 서버 전용 `SUPABASE_SECRET_KEY`를 사용해 학습 테이블에서 제목과 내용을 읽습니다. 두 변수의 값을 소스 코드, 브라우저 파일, 응답 또는 로그에 넣지 마세요. 오류 로그에는 키나 오류 메시지 대신 코드 종류만 기록합니다. Vercel 프로젝트 설정의 Environment Variables에 직접 등록하세요.
+화면은 같은 출처의 `/api/notes` 서버 함수를 호출합니다. 함수는 Vercel 환경 변수 `SUPABASE_URL`과 서버 전용 `SUPABASE_SECRET_KEY`를 사용해 학습 테이블에서 제목과 내용을 읽습니다. 두 변수의 값을 소스 코드, 브라우저 파일, 응답 또는 로그에 넣지 마세요. 새 형식의 Supabase 비밀 키는 JWT가 아니므로 REST 요청의 `apikey` 헤더에만 넣고 `Authorization: Bearer`에는 보내지 않습니다. 오류 로그에는 키나 오류 메시지 대신 HTTP 상태 코드만 기록합니다. Vercel 프로젝트 설정의 Environment Variables에 직접 등록하세요.
 
 ## 공개 API의 현재 약점
 
