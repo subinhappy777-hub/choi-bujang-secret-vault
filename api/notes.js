@@ -1,3 +1,5 @@
+import { get as httpsGet } from 'node:https';
+
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
@@ -22,21 +24,36 @@ export default async function handler(request, response) {
     query.searchParams.set('select', 'title,content');
     query.searchParams.set('order', 'created_at.asc');
     stage = 'request';
-    const upstream = await fetch(query, {
-      headers: {
-        apikey: secretKey,
-        Accept: 'application/json',
-      },
-      cache: 'no-store',
+    const upstream = await new Promise((resolve, reject) => {
+      const upstreamRequest = httpsGet(query, {
+        headers: {
+          apikey: secretKey,
+          Accept: 'application/json',
+        },
+      }, (upstreamResponse) => {
+        let body = '';
+        upstreamResponse.setEncoding('utf8');
+        upstreamResponse.on('data', (chunk) => { body += chunk; });
+        upstreamResponse.on('end', () => resolve({
+          status: upstreamResponse.statusCode || 0,
+          body,
+        }));
+      });
+      upstreamRequest.setTimeout(10000, () => {
+        const timeout = new Error('Supabase request timed out');
+        timeout.code = 'ETIMEDOUT';
+        upstreamRequest.destroy(timeout);
+      });
+      upstreamRequest.on('error', reject);
     });
 
-    if (!upstream.ok) {
+    if (upstream.status < 200 || upstream.status >= 300) {
       console.error('SUPABASE_NOTES_QUERY_FAILED', { status: upstream.status });
       return response.status(502).json({ error: 'NOTES_UNAVAILABLE' });
     }
 
     stage = 'parse-response';
-    const data = await upstream.json();
+    const data = JSON.parse(upstream.body);
     if (!Array.isArray(data)) {
       console.error('SUPABASE_NOTES_RESPONSE_INVALID');
       return response.status(502).json({ error: 'NOTES_UNAVAILABLE' });
