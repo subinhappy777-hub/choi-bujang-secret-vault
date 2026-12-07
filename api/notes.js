@@ -1,5 +1,3 @@
-import { createClient } from '@supabase/supabase-js';
-
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
@@ -15,22 +13,25 @@ export default async function handler(request, response) {
   }
 
   try {
-    const supabase = createClient(supabaseUrl, secretKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-        detectSessionInUrl: false,
+    const query = new URL('/rest/v1/learning_notes', supabaseUrl);
+    query.searchParams.set('select', 'title,content');
+    query.searchParams.set('order', 'created_at.asc');
+    const upstream = await fetch(query, {
+      headers: {
+        apikey: secretKey,
+        Accept: 'application/json',
       },
+      cache: 'no-store',
     });
-    const { data, error } = await supabase
-      .from('learning_notes')
-      .select('title,content')
-      .order('created_at', { ascending: true });
 
-    if (error || !Array.isArray(data)) {
-      console.error('SUPABASE_NOTES_QUERY_FAILED', {
-        code: typeof error?.code === 'string' ? error.code : 'unknown',
-      });
+    if (!upstream.ok) {
+      console.error('SUPABASE_NOTES_QUERY_FAILED', { status: upstream.status });
+      return response.status(502).json({ error: 'NOTES_UNAVAILABLE' });
+    }
+
+    const data = await upstream.json();
+    if (!Array.isArray(data)) {
+      console.error('SUPABASE_NOTES_RESPONSE_INVALID');
       return response.status(502).json({ error: 'NOTES_UNAVAILABLE' });
     }
 
