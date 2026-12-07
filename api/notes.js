@@ -12,10 +12,16 @@ export default async function handler(request, response) {
     return response.status(500).json({ error: 'SERVER_CONFIGURATION_MISSING' });
   }
 
+  let stage = 'parse-url';
   try {
-    const query = new URL('/rest/v1/learning_notes', supabaseUrl);
+    const baseUrl = new URL(supabaseUrl);
+    if (baseUrl.protocol !== 'https:') {
+      return response.status(500).json({ error: 'SERVER_CONFIGURATION_MISSING' });
+    }
+    const query = new URL('/rest/v1/learning_notes', baseUrl);
     query.searchParams.set('select', 'title,content');
     query.searchParams.set('order', 'created_at.asc');
+    stage = 'request';
     const upstream = await fetch(query, {
       headers: {
         apikey: secretKey,
@@ -29,6 +35,7 @@ export default async function handler(request, response) {
       return response.status(502).json({ error: 'NOTES_UNAVAILABLE' });
     }
 
+    stage = 'parse-response';
     const data = await upstream.json();
     if (!Array.isArray(data)) {
       console.error('SUPABASE_NOTES_RESPONSE_INVALID');
@@ -40,8 +47,13 @@ export default async function handler(request, response) {
       .map(({ title, content }) => ({ title, content }));
     return response.status(200).json({ notes });
   } catch (error) {
+    const causeCode = error?.cause?.code;
     console.error('SUPABASE_NOTES_CLIENT_FAILED', {
+      stage,
       name: error instanceof Error ? error.name : 'UnknownError',
+      causeCode: typeof causeCode === 'string' && /^[A-Za-z0-9_]{1,40}$/u.test(causeCode)
+        ? causeCode
+        : 'unclassified',
     });
     return response.status(502).json({ error: 'NOTES_UNAVAILABLE' });
   }
