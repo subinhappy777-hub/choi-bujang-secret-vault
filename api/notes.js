@@ -66,12 +66,12 @@ export default async function handler(request, response) {
       .map(({ title, content }) => ({ title, content }));
     return response.status(200).json({ notes });
   } catch (error) {
-    const causeCode = error?.cause?.code;
+    const errorCode = error?.code ?? error?.cause?.code;
     console.error('SUPABASE_NOTES_CLIENT_FAILED', {
       stage,
       name: error instanceof Error ? error.name : 'UnknownError',
-      causeCode: typeof causeCode === 'string' && /^[A-Za-z0-9_]{1,40}$/u.test(causeCode)
-        ? causeCode
+      errorCode: typeof errorCode === 'string' && /^[A-Za-z0-9_]{1,40}$/u.test(errorCode)
+        ? errorCode
         : 'unclassified',
     });
     return response.status(502).json({ error: 'NOTES_UNAVAILABLE' });
