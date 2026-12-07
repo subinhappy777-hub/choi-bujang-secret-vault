@@ -1,4 +1,8 @@
 import { get as httpsGet } from 'node:https';
+import { createLoginVerifier } from '../src/verify-login.mjs';
+import config from '../aleph.config.json' with { type: 'json' };
+
+let loginVerifier;
 
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'private, no-store, max-age=0');
@@ -8,10 +12,23 @@ export default async function handler(request, response) {
     return response.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
   }
 
+  const authorization = request.headers.authorization;
+  if (typeof authorization !== 'string' || !authorization.trim()) {
+    return response.status(401).json({ error: 'LOGIN_REQUIRED' });
+  }
+
   const supabaseUrl = process.env.SUPABASE_URL?.trim();
   // API keys contain no whitespace; remove copy/paste line breaks before using as a header.
   const secretKey = process.env.SUPABASE_SECRET_KEY?.replace(/\s/gu, '');
   if (!supabaseUrl || !secretKey) {
+    return response.status(500).json({ error: 'SERVER_CONFIGURATION_MISSING' });
+  }
+
+  try {
+    loginVerifier ??= createLoginVerifier({ config, supabaseSecretKey: secretKey });
+    const identity = await loginVerifier(authorization);
+    if (!identity) return response.status(401).json({ error: 'LOGIN_REQUIRED' });
+  } catch {
     return response.status(500).json({ error: 'SERVER_CONFIGURATION_MISSING' });
   }
 
@@ -78,4 +95,3 @@ export default async function handler(request, response) {
     return response.status(502).json({ error: 'NOTES_UNAVAILABLE' });
   }
 }
-

@@ -30,10 +30,10 @@
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 2단계 자료 흐름</div>
+    <div class="eyebrow">BYTE BACK · 3단계 로그인 보호</div>
     <h1>점령된 자료실</h1>
     <p>아래 기록은 Supabase 학습 테이블에서 불러온 가상 자료입니다.</p>
-    <div class="notice">이 단계의 자료 API는 로그인 없이 호출할 수 있습니다. 실제 개인정보나 비밀 자료를 넣지 마세요.</div>
+    <div class="notice">가상 자료 API는 확인된 로그인 토큰이 있어야 열립니다. 실제 개인정보나 비밀 자료를 넣지 마세요.</div>
     <section class="auth-panel" aria-labelledby="auth-heading">
       <h2 id="auth-heading">Supabase 계정 로그인</h2>
       <p id="auth-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
@@ -47,7 +47,7 @@
       <button id="logout-button" type="button" hidden>로그아웃</button>
       <p id="auth-message" role="alert" aria-live="assertive"></p>
     </section>
-    <ul id="notes" aria-live="polite"><li>가상 자료를 불러오는 중입니다.</li></ul>
+    <ul id="notes" aria-live="polite"><li>로그인 상태를 확인하고 있습니다.</li></ul>
   </main>
   <script type="module">
     // Public browser configuration. Replace these two empty values with the
@@ -60,9 +60,56 @@
     const loginButton = document.querySelector('#login-button');
     const logoutButton = document.querySelector('#logout-button');
     const passwordInput = document.querySelector('#password');
+    const list = document.querySelector('#notes');
+    let activeAccessToken = null;
+    let latestNotesRequest = 0;
 
     function showAuthError(error) {
       authMessage.textContent = error?.message || '인증 요청을 완료하지 못했습니다.';
+    }
+
+    function showNotesMessage(message) {
+      const item = document.createElement('li');
+      item.textContent = message;
+      list.replaceChildren(item);
+    }
+
+    async function loadNotes(session) {
+      const accessToken = session?.access_token;
+      if (!accessToken) {
+        activeAccessToken = null;
+        latestNotesRequest += 1;
+        showNotesMessage('로그인해야 가상 자료를 확인할 수 있습니다.');
+        return;
+      }
+      if (accessToken === activeAccessToken) return;
+
+      activeAccessToken = accessToken;
+      const requestId = ++latestNotesRequest;
+      showNotesMessage('로그인 정보를 확인하고 있습니다.');
+      try {
+        const response = await fetch('/api/notes', {
+          cache: 'no-store',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (!response.ok) throw new Error('로그인이 필요하거나 세션이 만료되었습니다.');
+        const data = await response.json();
+        if (!Array.isArray(data.notes)) throw new Error('자료 형식이 맞지 않습니다.');
+        if (requestId !== latestNotesRequest) return;
+        list.replaceChildren(...data.notes.map(note => {
+          const item = document.createElement('li');
+          const title = document.createElement('strong');
+          const content = document.createElement('span');
+          title.textContent = note.title;
+          content.textContent = note.content;
+          item.append(title, content);
+          return item;
+        }));
+      } catch (error) {
+        if (requestId === latestNotesRequest) {
+          showNotesMessage(error.message || '자료를 불러올 수 없습니다.');
+        }
+      }
     }
 
     function renderAuthState(session) {
@@ -91,7 +138,9 @@
         supabase.auth.onAuthStateChange((_event, session) => {
           renderAuthState(session);
           authMessage.textContent = '';
+          void loadNotes(session);
         });
+        void loadNotes(data.session);
 
         loginForm.addEventListener('submit', async (event) => {
           event.preventDefault();
@@ -132,27 +181,6 @@
 
     void initializeAuth();
 
-    const list = document.querySelector('#notes');
-    try {
-      const response = await fetch('/api/notes', { cache: 'no-store' });
-      if (!response.ok) throw new Error('공개 자료를 읽을 수 없습니다.');
-      const data = await response.json();
-      if (!Array.isArray(data.notes)) throw new Error('자료 형식이 맞지 않습니다.');
-      list.replaceChildren(...data.notes.map(note => {
-        const item = document.createElement('li');
-        const title = document.createElement('strong');
-        const content = document.createElement('span');
-        title.textContent = note.title;
-        content.textContent = note.content;
-        item.append(title, content);
-        return item;
-      }));
-    } catch (error) {
-      const item = document.createElement('li');
-      item.textContent = '자료를 불러올 수 없습니다.';
-      list.replaceChildren(item);
-    }
   </script>
 </body>
 </html>
-
