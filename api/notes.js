@@ -9,7 +9,8 @@ export default async function handler(request, response) {
   }
 
   const supabaseUrl = process.env.SUPABASE_URL?.trim();
-  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
+  // API keys contain no whitespace; remove copy/paste line breaks before using as a header.
+  const secretKey = process.env.SUPABASE_SECRET_KEY?.replace(/\s/gu, '');
   if (!supabaseUrl || !secretKey) {
     return response.status(500).json({ error: 'SERVER_CONFIGURATION_MISSING' });
   }
