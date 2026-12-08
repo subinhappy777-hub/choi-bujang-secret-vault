@@ -26,7 +26,7 @@ Supabase Secret 키가 사용하는 `service_role`에는 서버 함수가 자료
 
 `public/data.json`은 배포 파일에서 제거되어 `/data.json`에는 메모가 제공되지 않습니다. 메모가 필요한 화면은 `/api/notes`를 사용합니다.
 
-`aleph.config.json`의 `repoUrl`과 `publicAppUrl`은 제출 묶음 방식의 자리표시자입니다. `npm run bundle`과 `bundle-notes.json`은 이 단계의 실행 절차에 포함되지 않습니다. 로컬에서 화면만 확인할 때는 `npm run build -- --local`을 사용할 수 있습니다. 로컬 빌드는 배포나 심판 판정을 증명하지 않습니다.
+`aleph.config.json`에는 GitHub 저장소와 현재 Vercel 공개 주소가 기록되어 있습니다. 작업 트리가 깨끗하고 로컬 `bundle-notes.json`에 이번 단계 설명이 있으면 `npm run bundle`로 제출 묶음을 만들 수 있습니다. `bundle-notes.json`과 `artifacts/submission.json`은 커밋하지 않습니다. 로컬에서 화면 빌드만 확인할 때는 `npm run build -- --local`을 사용합니다. 로컬 빌드는 배포나 심판 판정을 증명하지 않습니다.
 
 ## 2단계 당시의 가상 메모 검색 기록
 
@@ -34,7 +34,7 @@ PowerShell 실행 결과 (2026-12-07): 배포 정적 경로는 `일치 없음`, 
 
 ## 현재 API 직접 확인
 
-로그아웃한 시크릿 창에서 `/api/notes`와 `/api/notes/<UUID>`를 요청하면 `401 LOGIN_REQUIRED`가 반환되어야 합니다. A 계정 로그인 후 목록은 A의 `owner_id` 자료만 보여 줍니다. 화면의 가상 메모 추가·수정·삭제 버튼으로 CRUD를 확인하세요. 삭제 성공 후 같은 ID의 GET은 `404 NOTE_NOT_FOUND`여야 합니다. B의 타인 ID 접근은 현재 허용되는 단계 3 동작으로 기록하고, 4단계에서 거부되도록 바꿉니다. 토큰 값을 복사하거나 기록하지 마세요. 이 확인은 현재 배포만 대상으로 하며 과거 공개 이력을 지우지는 않습니다.
+2026-12-08 배포 확인: 비로그인 `/api/notes` 요청은 JSON `401 LOGIN_REQUIRED`로 거부됐습니다. A 계정 화면에서 가상 메모 추가·수정·삭제가 성공했고, 같은 메모 ID의 인증된 단건 GET은 `404 NOTE_NOT_FOUND`를 반환했습니다. `/aleph.json`은 열리고 `/data.json`은 `404`이며 첫 화면 응답에는 `X-Content-Type-Options: nosniff`가 있습니다. `npm run bundle`의 자체 점검은 비로그인 목록·항목 요청과 `/data.json`을 확인합니다. A 계정의 CRUD와 단건 GET 404도 배포 화면에서 별도로 확인했습니다. B의 타인 ID 접근은 현재 허용되는 단계 3 동작으로 기록하고, 4단계에서 거부되도록 바꿉니다. 토큰 값을 복사하거나 기록하지 마세요. 이 확인은 현재 배포만 대상으로 하며 과거 공개 이력을 지우지는 않습니다.
 
 ## 다음 단계의 코딩 도구에 전달할 규칙
 
