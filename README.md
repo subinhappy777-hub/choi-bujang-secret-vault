@@ -6,13 +6,17 @@
 
 작업 폴더의 `sql/step-2-learning-notes.sql`을 Supabase SQL Editor에서 실행하면 `public.learning_notes`에 가상 메모를 넣습니다. 이 seed 파일은 메모 문장을 담으므로 공개 저장소에는 올리지 않습니다. `owner_id`는 외래키 없는 UUID 열이고, RLS가 켜져 있으며 `anon`과 `authenticated`에는 테이블 권한을 주지 않습니다.
 
-Supabase Secret 키가 사용하는 `service_role`에는 서버 함수가 자료를 읽도록 `SELECT` 권한이 필요합니다. 권한만 추가하는 SQL은 [sql/step-2-service-role-read.sql](sql/step-2-service-role-read.sql)에 있으며, 네 메모 문장은 포함하지 않습니다.
+Supabase Secret 키가 사용하는 `service_role`에는 서버 함수가 자료를 관리하도록 `SELECT`, `INSERT`, `UPDATE`, `DELETE` 권한이 필요합니다. 권한만 추가하는 SQL은 [sql/step-3-service-role-crud.sql](sql/step-3-service-role-crud.sql)에 있으며, 메모 문장은 포함하지 않습니다. SQL Editor에서 이 파일의 문장을 실행해야 DB 쓰기 요청이 성공합니다. 단계 2의 읽기 전용 SQL은 [sql/step-2-service-role-read.sql](sql/step-2-service-role-read.sql)에 보존했습니다.
 
 화면은 같은 출처의 `/api/notes` 서버 함수를 호출합니다. 함수는 Vercel 환경 변수 `SUPABASE_URL`과 서버 전용 `SUPABASE_SECRET_KEY`를 사용해 학습 테이블에서 제목과 내용을 읽습니다. 두 변수의 값을 소스 코드, 브라우저 파일, 응답 또는 로그에 넣지 마세요. 새 형식의 Supabase 비밀 키는 JWT가 아니므로 REST 요청의 `apikey` 헤더에만 넣고 `Authorization: Bearer`에는 보내지 않습니다. Vercel 프로젝트 설정의 Environment Variables에 직접 등록할 때는 Supabase Secret key 원문을 따옴표나 줄바꿈 없이 붙여넣으세요.
 
 ## 로그인으로 보호하는 자료 API
 
-`/api/notes`는 `Authorization: Bearer <access_token>` 요청 헤더를 `src/verify-login.mjs`로 검증합니다. 브라우저 요청 본문에 있는 `userId`나 `role`은 신뢰하지 않습니다. 토큰이 없거나 검증에 실패하면 `401 LOGIN_REQUIRED`를 반환하고 메모를 보내지 않습니다. 일반 Supabase A 계정으로 로그인하면 공식 SDK의 세션 토큰으로 요청하고, 로그아웃 시 화면에서 자료를 지웁니다.
+`/api/notes`와 `/api/notes/:id`는 `Authorization: Bearer <access_token>` 요청 헤더를 변경하지 않은 `src/verify-login.mjs`로 검증합니다. 브라우저 요청 본문에 있는 `userId`나 `role`은 신뢰하지 않습니다. 토큰이 없거나 검증에 실패하면 `401 LOGIN_REQUIRED`를 반환합니다. 일반 Supabase A 계정으로 로그인하면 공식 SDK의 세션 토큰으로 요청하고, 로그아웃 시 화면에서 자료를 지웁니다.
+
+로그인한 사용자는 화면에서 가상 메모를 추가·수정·삭제할 수 있습니다. `POST /api/notes`는 `{id,title,body}`를 받고 id가 없으면 서버가 UUID를 생성해 `{id}`로 돌려줍니다. 목록 `GET /api/notes`는 서버가 확인한 사용자 ID로 `owner_id`를 제한합니다. 단건 `GET`, `PUT`, `DELETE /api/notes/:id`는 로그인 여부만 검사하고 소유자는 아직 검사하지 않습니다. 따라서 다른 로그인 사용자가 메모 ID를 알면 타인의 메모를 읽거나 수정·삭제할 수 있습니다. 이는 4단계에서 고칠 항목이며 공개 API의 현재 약점입니다. 삭제가 성공하면 해당 ID의 GET은 `404 NOTE_NOT_FOUND`를 반환합니다.
+
+`aleph.config.json`의 `allowedRoutes`에는 다섯 실제 메서드와 경로가 기록되어 있습니다. 허용 경로 기록은 접근 제어를 대신하지 않으며, API가 소유자를 확인한다는 뜻도 아닙니다.
 
 `aleph.config.json`의 `identityProvider`에는 Supabase Auth 발급자 URL, 공개 JWKS URL, `authenticated` audience가 기록됩니다. 비밀 키는 설정에 넣지 않습니다. `SUPABASE_SECRET_KEY`는 Vercel 환경변수로만 두고, `src/verify-login.mjs`의 검증 로직은 변경하지 않습니다.
 
@@ -30,10 +34,11 @@ PowerShell 실행 결과 (2026-12-07): 배포 정적 경로는 `일치 없음`, 
 
 ## 현재 API 직접 확인
 
-로그아웃한 시크릿 창에서 `/api/notes`를 열면 `401`과 `LOGIN_REQUIRED`가 반환되어야 합니다. 로그인 화면에서 A 계정으로 로그인하면 네 가상 카드가 나타나고, 로그아웃하면 카드 대신 로그인 안내만 보여야 합니다. 토큰 값을 복사하거나 기록하지 마세요. 이 확인은 현재 배포만 대상으로 하며 과거 공개 이력을 지우지는 않습니다.
+로그아웃한 시크릿 창에서 `/api/notes`와 `/api/notes/<UUID>`를 요청하면 `401 LOGIN_REQUIRED`가 반환되어야 합니다. A 계정 로그인 후 목록은 A의 `owner_id` 자료만 보여 줍니다. 화면의 가상 메모 추가·수정·삭제 버튼으로 CRUD를 확인하세요. 삭제 성공 후 같은 ID의 GET은 `404 NOTE_NOT_FOUND`여야 합니다. B의 타인 ID 접근은 현재 허용되는 단계 3 동작으로 기록하고, 4단계에서 거부되도록 바꿉니다. 토큰 값을 복사하거나 기록하지 마세요. 이 확인은 현재 배포만 대상으로 하며 과거 공개 이력을 지우지는 않습니다.
 
 ## 다음 단계의 코딩 도구에 전달할 규칙
 
 [AGENTS.md](AGENTS.md)를 먼저 읽히고 한 번에 한 제작 단위만 요청하세요. 이후 단계의 허용 경로, 5단계의 원본 API 주소, 6단계 이후 정책 규칙은 해당 단계 원고와 계약에 맞춰 추가합니다. 비밀번호·토큰·서버 전용 키·실제 학생 기록을 코드, Git, 제출 묶음에 넣지 않습니다.
 
 `src/decider.mjs`와 `src/detect.mjs`의 로컬 시험은 반 엔진이나 운영 심판의 결과가 아닙니다. 1단계 이후 제출 묶음 계약 `aleph.defense.submission.v2`는 `scripts/bundle.mjs`에 남아 있으며, 코딩 도구가 해당 단계의 최신 배포 주소와 Git 원격을 맞춘 뒤 사용합니다.
+
