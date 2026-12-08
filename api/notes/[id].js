@@ -13,7 +13,11 @@ export default async function handler(request, response) {
 
   if (request.method === 'GET') {
     try {
-      const result = await databaseRequest(auth, 'GET', { id: `eq.${id}`, limit: '1' });
+      const result = await databaseRequest(auth, 'GET', {
+        id: `eq.${id}`,
+        owner_id: `eq.${auth.identity.userId}`,
+        limit: '1',
+      });
       if (result.status < 200 || result.status >= 300) return sendDatabaseError(result, response, 'read');
       const rows = JSON.parse(result.body);
       if (!Array.isArray(rows)) throw new TypeError('invalid_rows');
@@ -30,8 +34,13 @@ export default async function handler(request, response) {
       return response.status(400).json({ error: 'INVALID_NOTE' });
     }
     try {
-      const result = await databaseRequest(auth, 'PATCH', { id: `eq.${id}` }, {
-        title: input.title, content: input.body,
+      const result = await databaseRequest(auth, 'PATCH', {
+        id: `eq.${id}`,
+        owner_id: `eq.${auth.identity.userId}`,
+      }, {
+        owner_id: auth.identity.userId,
+        title: input.title,
+        content: input.body,
       });
       if (result.status < 200 || result.status >= 300) return sendDatabaseError(result, response, 'update');
       const rows = JSON.parse(result.body);
@@ -43,7 +52,10 @@ export default async function handler(request, response) {
 
   if (request.method === 'DELETE') {
     try {
-      const result = await databaseRequest(auth, 'DELETE', { id: `eq.${id}` });
+      const result = await databaseRequest(auth, 'DELETE', {
+        id: `eq.${id}`,
+        owner_id: `eq.${auth.identity.userId}`,
+      });
       if (result.status < 200 || result.status >= 300) return sendDatabaseError(result, response, 'delete');
       let rows;
       try { rows = JSON.parse(result.body); } catch { rows = []; }
