@@ -30,7 +30,7 @@ Supabase Secret 키가 사용하는 `service_role`에는 서버 함수가 자료
 
 `aleph.config.json`에는 단계 5, GitHub 저장소, Vercel 공개 주소, 원본 REST API의 쿼리 없는 HTTPS 주소, 실제 허용 경로가 기록되어 있습니다. 작업 트리가 깨끗하고 로컬 `bundle-notes.json`에 이번 단계 설명이 있으면 `npm run bundle`로 제출 묶음을 만들 수 있습니다. `bundle-notes.json`과 `artifacts/submission.json`은 커밋하지 않습니다. 로컬에서 화면 빌드만 확인할 때는 `npm run build -- --local`을 사용합니다. 로컬 빌드는 배포나 심판 판정을 증명하지 않습니다.
 
-원본 자료 주소는 `https://olpvrqqaugigolulvopc.supabase.co/rest/v1/learning_notes`입니다. `aleph.config.json`의 `originalApiUrl`에는 쿼리 문자열이나 키를 넣지 않습니다. `sql/step-5-revoke-direct-access.sql`에는 `PUBLIC`, `anon`, `authenticated`의 `public.learning_notes` 직접 테이블 권한을 회수하는 한 문장과 적용 전후 확인 쿼리가 있습니다. SQL은 학생이 Supabase SQL Editor에서 검토·실행해야 하며, 이 저장점에서는 아직 실행하지 않았습니다. 변경 대상은 해당 테이블 권한뿐이고 RLS 정책·다른 테이블·서버 함수의 로그인 및 소유자 검사는 그대로입니다. 적용 후에는 `anon`과 `authenticated`의 직접 권한이 모두 거짓이고, 서버 함수의 `SUPABASE_SECRET_KEY` 요청으로 A의 자기 자료 동작이 유지되는지 확인하세요.
+원본 자료 주소는 `https://olpvrqqaugigolulvopc.supabase.co/rest/v1/learning_notes`입니다. `aleph.config.json`의 `originalApiUrl`에는 쿼리 문자열이나 키를 넣지 않습니다. `sql/step-5-revoke-direct-access.sql`에는 `PUBLIC`, `anon`, `authenticated`의 `public.learning_notes` 직접 테이블 권한을 회수하는 한 문장과 적용 전후 확인 쿼리가 있습니다. 2026-12-09 Supabase SQL Editor에서 `REVOKE ALL ON TABLE public.learning_notes FROM PUBLIC, anon, authenticated;`를 실행했습니다. 적용 전에는 `anon` 권한이 없고 `authenticated`에 CRUD 권한이 있었습니다. 적용 후 두 역할 모두 SELECT·INSERT·UPDATE·DELETE 권한이 없음을 `has_table_privilege`로 확인했습니다. 변경 대상은 해당 테이블 권한뿐이고 RLS 정책·다른 테이블·서버 함수의 로그인 및 소유자 검사는 그대로입니다.
 
 ## 2단계 당시의 가상 메모 검색 기록
 
@@ -38,7 +38,7 @@ PowerShell 실행 결과 (2026-12-07): 배포 정적 경로는 `일치 없음`, 
 
 ## 현재 API 직접 확인
 
-2026-12-09 Production에서 비로그인 목록 요청은 JSON `401 LOGIN_REQUIRED`, `/aleph.json`은 `200`, 첫 화면 응답에는 `X-Content-Type-Options: nosniff`가 있었습니다. B 계정에서 A 소유 ID의 GET·PUT·DELETE 및 삭제 후 GET은 모두 `404 NOTE_NOT_FOUND`였고, A 메모는 확인 뒤 복구했습니다. B 자기 메모의 목록·추가·수정·삭제도 화면에서 확인했습니다. 이 기록은 4단계 배포 확인입니다. 5단계 SQL은 아직 실행하지 않았고, 실행 후 원본 URL의 공개 키 직접 요청과 A 자기 CRUD는 미확인입니다. 토큰 값을 복사하거나 기록하지 마세요. 과거 공개 이력은 이 점검으로 지워지지 않습니다.
+2026-12-09 Production에서 비로그인 목록 요청은 JSON `401 LOGIN_REQUIRED`, `/aleph.json`은 `200`, 첫 화면 응답에는 `X-Content-Type-Options: nosniff`가 있었습니다. B 계정에서 A 소유 ID의 GET·PUT·DELETE 및 삭제 후 GET은 모두 `404 NOTE_NOT_FOUND`였고, A 메모는 확인 뒤 복구했습니다. B 자기 메모의 목록·추가·수정·삭제도 화면에서 확인했습니다. 이 기록은 4단계 배포 확인입니다. 5단계에서는 공개 키로 원본 REST 주소를 요청해 `42501 permission denied for table learning_notes` 응답을 확인했고, 배포의 비로그인 `/api/notes`는 JSON `LOGIN_REQUIRED`를 반환했습니다. 적용 후 A 자기 CRUD와 B 상대 메모 차단은 다시 확인하지 못했습니다. 로그인 시도는 `Invalid login credentials`로 거부됐습니다. 토큰 값을 복사하거나 기록하지 마세요. 과거 공개 이력은 이 점검으로 지워지지 않습니다.
 
 ## 다음 단계의 코딩 도구에 전달할 규칙
 
