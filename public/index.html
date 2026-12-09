@@ -19,6 +19,7 @@
     .auth-panel { margin: 24px 0; padding: 18px; border: 1px solid #51667c; border-radius: 14px; background: #172638; }
     .auth-panel h2 { margin: 0 0 10px; font-size: 20px; }
     .auth-panel form { display: grid; gap: 10px; }
+    .auth-panel form[hidden] { display: none !important; }
     .auth-panel label { display: grid; gap: 5px; font-weight: 600; }
     .auth-panel input { box-sizing: border-box; width: 100%; padding: 11px 12px; border: 1px solid #60758d; border-radius: 8px; background: #0f1b29; color: #ecf4ff; font: inherit; }
     .auth-panel button { padding: 11px 14px; border: 0; border-radius: 8px; background: #8ad8df; color: #10202b; font: inherit; font-weight: 700; cursor: pointer; }
@@ -53,6 +54,15 @@
         <input id="password" name="password" type="password" autocomplete="current-password" required>
         <button id="login-button" type="submit">로그인</button>
       </form>
+      <button id="recovery-request-button" type="button">비밀번호 재설정 메일 보내기</button>
+      <form id="recovery-form" hidden>
+        <p>새 비밀번호를 입력해 주세요. 비밀번호 재설정 링크를 연 경우에만 저장됩니다.</p>
+        <label for="new-password">새 비밀번호</label>
+        <input id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="confirm-password">새 비밀번호 확인</label>
+        <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <button id="recovery-save-button" type="submit">새 비밀번호 저장</button>
+      </form>
       <button id="logout-button" type="button" hidden>로그아웃</button>
       <p id="auth-message" role="alert" aria-live="assertive"></p>
     </section>
@@ -76,14 +86,20 @@
     const authMessage = document.querySelector('#auth-message');
     const loginForm = document.querySelector('#login-form');
     const loginButton = document.querySelector('#login-button');
+    const recoveryRequestButton = document.querySelector('#recovery-request-button');
+    const recoveryForm = document.querySelector('#recovery-form');
+    const recoverySaveButton = document.querySelector('#recovery-save-button');
     const logoutButton = document.querySelector('#logout-button');
     const passwordInput = document.querySelector('#password');
+    const newPasswordInput = document.querySelector('#new-password');
+    const confirmPasswordInput = document.querySelector('#confirm-password');
     const list = document.querySelector('#notes');
     const noteEditor = document.querySelector('#note-editor');
     const notesMessage = document.querySelector('#notes-message');
     let activeAccessToken = null;
     let latestNotesRequest = 0;
     let currentSession = null;
+    let recoveryMode = false;
 
     function showAuthError(error) {
       authMessage.textContent = error?.message || '인증 요청을 완료하지 못했습니다.';
@@ -201,11 +217,22 @@
 
     function renderAuthState(session) {
       currentSession = session;
+      if (recoveryMode) {
+        authStatus.textContent = '새 비밀번호 설정';
+        loginForm.hidden = true;
+        recoveryRequestButton.hidden = true;
+        recoveryForm.hidden = false;
+        logoutButton.hidden = true;
+        noteEditor.hidden = true;
+        return;
+      }
       const user = session?.user;
       authStatus.textContent = user
         ? `로그인됨: ${user.email || '이메일 계정'}`
         : '로그아웃 상태';
       loginForm.hidden = Boolean(user);
+      recoveryRequestButton.hidden = Boolean(user);
+      recoveryForm.hidden = true;
       logoutButton.hidden = !user;
       noteEditor.hidden = !user;
     }
@@ -221,15 +248,71 @@
       try {
         const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.117.2');
         const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-        const { data, error } = await supabase.auth.getSession();
-        if (error) throw error;
-        renderAuthState(data.session);
-        supabase.auth.onAuthStateChange((_event, session) => {
+        supabase.auth.onAuthStateChange((event, session) => {
+          if (event === 'PASSWORD_RECOVERY') {
+            recoveryMode = true;
+            renderAuthState(session);
+            authMessage.textContent = '새 비밀번호를 설정해 주세요.';
+            activeAccessToken = null;
+            latestNotesRequest += 1;
+            showNotesMessage('비밀번호를 설정한 뒤 다시 로그인해 주세요.');
+            return;
+          }
+          if (event === 'SIGNED_OUT') recoveryMode = false;
           renderAuthState(session);
           authMessage.textContent = '';
           void loadNotes(session);
         });
-        void loadNotes(data.session);
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (!recoveryMode) {
+          renderAuthState(data.session);
+          void loadNotes(data.session);
+        }
+
+        recoveryRequestButton.addEventListener('click', async () => {
+          authMessage.textContent = '';
+          recoveryRequestButton.disabled = true;
+          try {
+            const email = document.querySelector('#email').value.trim();
+            if (!email) throw new Error('이메일을 먼저 입력해 주세요.');
+            const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email, {
+              redirectTo: `${window.location.origin}/`,
+            });
+            if (recoveryError) throw recoveryError;
+            authMessage.textContent = '계정 이메일의 재설정 링크를 확인해 주세요.';
+          } catch (error) {
+            showAuthError(error);
+          } finally {
+            recoveryRequestButton.disabled = false;
+          }
+        });
+
+        recoveryForm.addEventListener('submit', async event => {
+          event.preventDefault();
+          authMessage.textContent = '';
+          if (newPasswordInput.value !== confirmPasswordInput.value) {
+            authMessage.textContent = '새 비밀번호가 서로 다릅니다.';
+            return;
+          }
+          recoverySaveButton.disabled = true;
+          try {
+            const { error: updateError } = await supabase.auth.updateUser({ password: newPasswordInput.value });
+            if (updateError) throw updateError;
+            recoveryMode = false;
+            newPasswordInput.value = '';
+            confirmPasswordInput.value = '';
+            const { error: signOutError } = await supabase.auth.signOut();
+            if (signOutError) throw signOutError;
+            renderAuthState(null);
+            authMessage.textContent = '비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.';
+            showNotesMessage('로그인해야 가상 자료를 확인할 수 있습니다.');
+          } catch (error) {
+            showAuthError(error);
+          } finally {
+            recoverySaveButton.disabled = false;
+          }
+        });
 
         noteEditor.addEventListener('submit', async event => {
           event.preventDefault();
