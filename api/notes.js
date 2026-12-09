@@ -1,6 +1,7 @@
 import { request as httpsRequest } from 'node:https';
 import { randomUUID } from 'node:crypto';
 import { createLoginVerifier } from '../src/verify-login.mjs';
+import { ACCESS_COOKIE, readCookies } from '../src/server-auth-session.mjs';
 import config from '../aleph.config.json' with { type: 'json' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -8,7 +9,9 @@ let loginVerifier;
 
 export async function authorize(request, response) {
   response.setHeader('Cache-Control', 'private, no-store, max-age=0');
-  const authorization = request.headers.authorization;
+  const cookies = readCookies(request);
+  const authorization = request.headers.authorization
+    || (cookies[ACCESS_COOKIE] ? `Bearer ${cookies[ACCESS_COOKIE]}` : undefined);
   if (typeof authorization !== 'string' || !authorization.trim()) {
     response.status(401).json({ error: 'LOGIN_REQUIRED' });
     return null;

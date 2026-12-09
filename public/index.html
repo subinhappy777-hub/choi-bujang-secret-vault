@@ -43,7 +43,7 @@
     <div class="eyebrow">BYTE BACK · 로그인 자료 관리</div>
     <h1>점령된 자료실</h1>
     <p>아래 기록은 Supabase 학습 테이블에서 불러온 가상 자료입니다.</p>
-    <div class="notice">가상 자료 API는 확인된 로그인 토큰이 있어야 열립니다. 실제 개인정보나 비밀 자료를 넣지 마세요.</div>
+    <div class="notice">가상 자료 API는 서버가 확인한 로그인 세션이 있어야 열립니다. 실제 개인정보나 비밀 자료를 넣지 마세요.</div>
     <section class="auth-panel" aria-labelledby="auth-heading">
       <h2 id="auth-heading">Supabase 계정 로그인</h2>
       <p id="auth-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
@@ -78,10 +78,6 @@
     <ul id="notes" aria-live="polite"><li>로그인 상태를 확인하고 있습니다.</li></ul>
   </main>
   <script type="module">
-    // Public browser configuration. Replace these two empty values with the
-    // Supabase Project URL and publishable key; never use the server secret key here.
-    const SUPABASE_URL = 'https://olpvrqqaugigolulvopc.supabase.co';
-    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_rVRPJqRJQZcdAizjMwcQFQ_zTMavGMv';
     const authStatus = document.querySelector('#auth-status');
     const authMessage = document.querySelector('#auth-message');
     const loginForm = document.querySelector('#login-form');
@@ -96,7 +92,6 @@
     const list = document.querySelector('#notes');
     const noteEditor = document.querySelector('#note-editor');
     const notesMessage = document.querySelector('#notes-message');
-    let activeAccessToken = null;
     let latestNotesRequest = 0;
     let currentSession = null;
     let recoveryMode = false;
@@ -112,24 +107,20 @@
     }
 
     async function loadNotes(session) {
-      const accessToken = session?.access_token;
-      if (!accessToken) {
-        activeAccessToken = null;
+      if (!session?.user) {
         latestNotesRequest += 1;
         noteEditor.hidden = true;
         showNotesMessage('로그인해야 가상 자료를 확인할 수 있습니다.');
         return;
       }
-      if (accessToken === activeAccessToken) return;
 
-      activeAccessToken = accessToken;
       noteEditor.hidden = false;
       const requestId = ++latestNotesRequest;
       notesMessage.textContent = '로그인 정보를 확인하고 있습니다.';
       try {
         const response = await fetch('/api/notes', {
           cache: 'no-store',
-          headers: { Authorization: `Bearer ${accessToken}` },
+          credentials: 'same-origin',
         });
         if (!response.ok) throw new Error('로그인이 필요하거나 세션이 만료되었습니다.');
         const data = await response.json();
@@ -198,12 +189,12 @@
     }
 
     async function notesRequest(path, options = {}) {
-      if (!activeAccessToken) throw new Error('로그인이 필요합니다.');
+      if (!currentSession?.user) throw new Error('로그인이 필요합니다.');
       const response = await fetch(path, {
         ...options,
         cache: 'no-store',
+        credentials: 'same-origin',
         headers: {
-          Authorization: `Bearer ${activeAccessToken}`,
           ...(options.body ? { 'Content-Type': 'application/json' } : {}),
           ...options.headers,
         },
@@ -237,37 +228,48 @@
       noteEditor.hidden = !user;
     }
 
-    async function initializeAuth() {
-      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-        authStatus.textContent = '로그아웃 상태';
-        authMessage.textContent = 'Supabase Project URL과 publishable key 설정이 필요합니다.';
-        loginButton.disabled = true;
-        return;
+    async function authRequest(path, body) {
+      const response = await fetch(path, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const messages = {
+          INVALID_LOGIN_CREDENTIALS: '이메일 또는 비밀번호가 맞지 않습니다.',
+          INVALID_RECOVERY_SESSION: '재설정 링크가 만료되었거나 이미 사용되었습니다.',
+          AUTH_UNAVAILABLE: '인증 서버에 연결할 수 없습니다.',
+        };
+        throw new Error(messages[data.error] || '인증 요청을 완료하지 못했습니다.');
       }
+      return data;
+    }
 
+    async function refreshAuthState() {
+      const response = await fetch('/api/auth/session', { cache: 'no-store', credentials: 'same-origin' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error('로그인 상태를 확인할 수 없습니다.');
+      renderAuthState(data);
+      await loadNotes(data);
+    }
+
+    async function initializeAuth() {
       try {
-        const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.117.2');
-        const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-        supabase.auth.onAuthStateChange((event, session) => {
-          if (event === 'PASSWORD_RECOVERY') {
-            recoveryMode = true;
-            renderAuthState(session);
-            authMessage.textContent = '새 비밀번호를 설정해 주세요.';
-            activeAccessToken = null;
-            latestNotesRequest += 1;
-            showNotesMessage('비밀번호를 설정한 뒤 다시 로그인해 주세요.');
-            return;
-          }
-          if (event === 'SIGNED_OUT') recoveryMode = false;
-          renderAuthState(session);
-          authMessage.textContent = '';
-          void loadNotes(session);
-        });
-        const { data, error } = await supabase.auth.getSession();
-        if (error) throw error;
-        if (!recoveryMode) {
-          renderAuthState(data.session);
-          void loadNotes(data.session);
+        const hash = new URLSearchParams(window.location.hash.slice(1));
+        if (hash.get('type') === 'recovery' && hash.get('access_token') && hash.get('refresh_token')) {
+          const recovery = await authRequest('/api/auth/recovery', {
+            accessToken: hash.get('access_token'), refreshToken: hash.get('refresh_token'),
+          });
+          history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+          recoveryMode = true;
+          renderAuthState(null);
+          authMessage.textContent = '새 비밀번호를 설정해 주세요.';
+          showNotesMessage('비밀번호를 설정한 뒤 다시 로그인해 주세요.');
+        } else {
+          await refreshAuthState();
         }
 
         recoveryRequestButton.addEventListener('click', async () => {
@@ -276,16 +278,10 @@
           try {
             const email = document.querySelector('#email').value.trim();
             if (!email) throw new Error('이메일을 먼저 입력해 주세요.');
-            const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email, {
-              redirectTo: `${window.location.origin}/`,
-            });
-            if (recoveryError) throw recoveryError;
+            await authRequest('/api/auth/password-reset', { email });
             authMessage.textContent = '계정 이메일의 재설정 링크를 확인해 주세요.';
-          } catch (error) {
-            showAuthError(error);
-          } finally {
-            recoveryRequestButton.disabled = false;
-          }
+          } catch (error) { showAuthError(error); }
+          finally { recoveryRequestButton.disabled = false; }
         });
 
         recoveryForm.addEventListener('submit', async event => {
@@ -297,21 +293,15 @@
           }
           recoverySaveButton.disabled = true;
           try {
-            const { error: updateError } = await supabase.auth.updateUser({ password: newPasswordInput.value });
-            if (updateError) throw updateError;
+            await authRequest('/api/auth/recovery-update', { password: newPasswordInput.value });
             recoveryMode = false;
             newPasswordInput.value = '';
             confirmPasswordInput.value = '';
-            const { error: signOutError } = await supabase.auth.signOut();
-            if (signOutError) throw signOutError;
             renderAuthState(null);
             authMessage.textContent = '비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.';
             showNotesMessage('로그인해야 가상 자료를 확인할 수 있습니다.');
-          } catch (error) {
-            showAuthError(error);
-          } finally {
-            recoverySaveButton.disabled = false;
-          }
+          } catch (error) { showAuthError(error); }
+          finally { recoverySaveButton.disabled = false; }
         });
 
         noteEditor.addEventListener('submit', async event => {
@@ -324,42 +314,36 @@
               body: JSON.stringify({ title: noteEditor.elements.title.value, body: noteEditor.elements.body.value }),
             });
             noteEditor.reset();
-            activeAccessToken = null;
-            await loadNotes(currentSession);
+            await refreshAuthState();
             notesMessage.textContent = '가상 메모를 추가했습니다.';
           } catch (error) { notesMessage.textContent = error.message; }
           finally { submit.disabled = false; }
         });
 
-        loginForm.addEventListener('submit', async (event) => {
+        loginForm.addEventListener('submit', async event => {
           event.preventDefault();
           authMessage.textContent = '';
           loginButton.disabled = true;
           try {
-            const { error: signInError } = await supabase.auth.signInWithPassword({
-              email: document.querySelector('#email').value.trim(),
-              password: passwordInput.value,
+            await authRequest('/api/auth/login', {
+              email: document.querySelector('#email').value.trim(), password: passwordInput.value,
             });
-            if (signInError) throw signInError;
             passwordInput.value = '';
-          } catch (error) {
-            showAuthError(error);
-          } finally {
-            loginButton.disabled = false;
-          }
+            await refreshAuthState();
+          } catch (error) { showAuthError(error); }
+          finally { loginButton.disabled = false; }
         });
 
         logoutButton.addEventListener('click', async () => {
           authMessage.textContent = '';
           logoutButton.disabled = true;
           try {
-            const { error: signOutError } = await supabase.auth.signOut();
-            if (signOutError) throw signOutError;
-          } catch (error) {
-            showAuthError(error);
-          } finally {
-            logoutButton.disabled = false;
-          }
+            await authRequest('/api/auth/logout', {});
+            recoveryMode = false;
+            renderAuthState(null);
+            showNotesMessage('로그인해야 가상 자료를 확인할 수 있습니다.');
+          } catch (error) { showAuthError(error); }
+          finally { logoutButton.disabled = false; }
         });
       } catch (error) {
         authStatus.textContent = '로그아웃 상태';
