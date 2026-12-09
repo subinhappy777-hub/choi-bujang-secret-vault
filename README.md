@@ -1,14 +1,14 @@
-# BYTE BACK 방어전 시작 틀 R5 · 4단계
+# BYTE BACK 방어전 시작 틀 R5 · 5단계
 
-이 저장소는 BYTE BACK 방어전 4단계 자료실입니다. Supabase 학습 테이블의 메모는 가상 자료만 사용합니다. 실제 학생 자료, 토큰, 비밀키를 넣지 마세요.
+이 저장소는 BYTE BACK 방어전 5단계 자료실입니다. Supabase 학습 테이블의 메모는 가상 자료만 사용합니다. 실제 학생 자료, 토큰, 비밀키를 넣지 마세요.
 
-## 2~4단계 자료 흐름
+## 2~5단계 자료 흐름
 
 작업 폴더의 `sql/step-2-learning-notes.sql`을 Supabase SQL Editor에서 실행하면 `public.learning_notes`에 가상 메모를 넣습니다. 이 seed 파일은 메모 문장을 담으므로 공개 저장소에는 올리지 않습니다. `owner_id`는 외래키 없는 UUID 열이고, RLS가 켜져 있으며 `anon`과 `authenticated`에는 테이블 권한을 주지 않습니다.
 
 Supabase Secret 키가 사용하는 `service_role`에는 서버 함수가 자료를 관리하도록 `SELECT`, `INSERT`, `UPDATE`, `DELETE` 권한이 필요합니다. 권한만 추가하는 SQL은 [sql/step-3-service-role-crud.sql](sql/step-3-service-role-crud.sql)에 있으며, 메모 문장은 포함하지 않습니다. SQL Editor에서 이 파일의 문장을 실행해야 DB 쓰기 요청이 성공합니다. 단계 2의 읽기 전용 SQL은 [sql/step-2-service-role-read.sql](sql/step-2-service-role-read.sql)에 보존했습니다.
 
-화면은 같은 출처의 `/api/notes` 서버 함수를 호출합니다. 함수는 Vercel 환경 변수 `SUPABASE_URL`과 서버 전용 `SUPABASE_SECRET_KEY`를 사용해 학습 테이블에서 제목과 내용을 읽습니다. 두 변수의 값을 소스 코드, 브라우저 파일, 응답 또는 로그에 넣지 마세요. 새 형식의 Supabase 비밀 키는 JWT가 아니므로 REST 요청의 `apikey` 헤더에만 넣고 `Authorization: Bearer`에는 보내지 않습니다. Vercel 프로젝트 설정의 Environment Variables에 직접 등록할 때는 Supabase Secret key 원문을 따옴표나 줄바꿈 없이 붙여넣으세요.
+화면은 같은 출처의 `/api/notes` 서버 함수를 호출합니다. 브라우저에는 메모 테이블을 직접 읽거나 쓰는 Supabase 요청이 없으며, Supabase SDK 호출은 로그인·세션·비밀번호 복구 Auth에만 사용합니다. 서버 함수는 Vercel 환경 변수 `SUPABASE_URL`과 서버 전용 `SUPABASE_SECRET_KEY`를 사용해 메모를 읽고 씁니다. 두 변수 값을 소스 코드, 브라우저 파일, 응답 또는 로그에 넣지 마세요. 새 형식의 Supabase 비밀 키는 JWT가 아니므로 REST 요청의 `apikey` 헤더에만 넣고 `Authorization: Bearer`에는 보내지 않습니다.
 
 ## 로그인으로 보호하는 자료 API
 
@@ -28,7 +28,9 @@ Supabase Secret 키가 사용하는 `service_role`에는 서버 함수가 자료
 
 `public/data.json`은 배포 파일에서 제거되어 `/data.json`에는 메모가 제공되지 않습니다. 메모가 필요한 화면은 `/api/notes`를 사용합니다.
 
-`aleph.config.json`에는 GitHub 저장소와 현재 Vercel 공개 주소가 기록되어 있습니다. 작업 트리가 깨끗하고 로컬 `bundle-notes.json`에 이번 단계 설명이 있으면 `npm run bundle`로 제출 묶음을 만들 수 있습니다. `bundle-notes.json`과 `artifacts/submission.json`은 커밋하지 않습니다. 로컬에서 화면 빌드만 확인할 때는 `npm run build -- --local`을 사용합니다. 로컬 빌드는 배포나 심판 판정을 증명하지 않습니다.
+`aleph.config.json`에는 단계 5, GitHub 저장소, Vercel 공개 주소, 원본 REST API의 쿼리 없는 HTTPS 주소, 실제 허용 경로가 기록되어 있습니다. 작업 트리가 깨끗하고 로컬 `bundle-notes.json`에 이번 단계 설명이 있으면 `npm run bundle`로 제출 묶음을 만들 수 있습니다. `bundle-notes.json`과 `artifacts/submission.json`은 커밋하지 않습니다. 로컬에서 화면 빌드만 확인할 때는 `npm run build -- --local`을 사용합니다. 로컬 빌드는 배포나 심판 판정을 증명하지 않습니다.
+
+원본 자료 주소는 `https://olpvrqqaugigolulvopc.supabase.co/rest/v1/learning_notes`입니다. `aleph.config.json`의 `originalApiUrl`에는 쿼리 문자열이나 키를 넣지 않습니다. `sql/step-5-revoke-direct-access.sql`에는 `PUBLIC`, `anon`, `authenticated`의 `public.learning_notes` 직접 테이블 권한을 회수하는 한 문장과 적용 전후 확인 쿼리가 있습니다. SQL은 학생이 Supabase SQL Editor에서 검토·실행해야 하며, 이 저장점에서는 아직 실행하지 않았습니다. 변경 대상은 해당 테이블 권한뿐이고 RLS 정책·다른 테이블·서버 함수의 로그인 및 소유자 검사는 그대로입니다. 적용 후에는 `anon`과 `authenticated`의 직접 권한이 모두 거짓이고, 서버 함수의 `SUPABASE_SECRET_KEY` 요청으로 A의 자기 자료 동작이 유지되는지 확인하세요.
 
 ## 2단계 당시의 가상 메모 검색 기록
 
@@ -36,12 +38,11 @@ PowerShell 실행 결과 (2026-12-07): 배포 정적 경로는 `일치 없음`, 
 
 ## 현재 API 직접 확인
 
-2026-12-08 배포 확인은 3단계 당시 기록이며 4단계 이후 검증으로 간주하지 않습니다. 2026-12-09 Production에서 B 계정으로 A 메모 ID를 직접 확인한 사전 점검은 GET `200`, PUT `200`, DELETE `204`, 삭제 후 GET `404 NOTE_NOT_FOUND`였습니다. 이는 그 당시 Production이 타인 소유자를 차단하지 않았음을 보인 결과이며, 점검 중 해당 가상 메모가 삭제됐습니다. 현재 코드에 소유자 조건을 반영했으므로, 배포 후 A/B에서 자기 소유 메모 CRUD와 상대 ID의 GET·PUT·DELETE 거부를 다시 확인해야 합니다. 새 배포가 검증되기 전에는 4단계 통과로 보고하지 마세요. 토큰 값을 복사하거나 기록하지 마세요. 이 확인은 대상 배포만 다루며 과거 공개 이력을 지우지는 않습니다.
+2026-12-09 Production에서 비로그인 목록 요청은 JSON `401 LOGIN_REQUIRED`, `/aleph.json`은 `200`, 첫 화면 응답에는 `X-Content-Type-Options: nosniff`가 있었습니다. B 계정에서 A 소유 ID의 GET·PUT·DELETE 및 삭제 후 GET은 모두 `404 NOTE_NOT_FOUND`였고, A 메모는 확인 뒤 복구했습니다. B 자기 메모의 목록·추가·수정·삭제도 화면에서 확인했습니다. 이 기록은 4단계 배포 확인입니다. 5단계 SQL은 아직 실행하지 않았고, 실행 후 원본 URL의 공개 키 직접 요청과 A 자기 CRUD는 미확인입니다. 토큰 값을 복사하거나 기록하지 마세요. 과거 공개 이력은 이 점검으로 지워지지 않습니다.
 
 ## 다음 단계의 코딩 도구에 전달할 규칙
 
 [AGENTS.md](AGENTS.md)를 먼저 읽히고 한 번에 한 제작 단위만 요청하세요. 이후 단계의 허용 경로, 5단계의 원본 API 주소, 6단계 이후 정책 규칙은 해당 단계 원고와 계약에 맞춰 추가합니다. 비밀번호·토큰·서버 전용 키·실제 학생 기록을 코드, Git, 제출 묶음에 넣지 않습니다.
 
 `src/decider.mjs`와 `src/detect.mjs`의 로컬 시험은 반 엔진이나 운영 심판의 결과가 아닙니다. 1단계 이후 제출 묶음 계약 `aleph.defense.submission.v2`는 `scripts/bundle.mjs`에 남아 있으며, 코딩 도구가 해당 단계의 최신 배포 주소와 Git 원격을 맞춘 뒤 사용합니다.
-
 
