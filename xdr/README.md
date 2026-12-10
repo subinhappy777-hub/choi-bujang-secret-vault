@@ -58,4 +58,6 @@ node scripts/xdr-run.mjs brute-force
 
 `node scripts/xdr-run.mjs brute-force` 또는 `npm run xdr:run -- brute-force`는 `result.json`을 만듭니다. 이어서 `node xdr/brute-force/respond.mjs`를 실행하면 `block` 후보 가운데 확신도 0.85 이상이며 정상 이벤트와 주소가 겹치지 않는 항목만 15분 만료·근거 경보 번호와 함께 `deny-rules.json`에 씁니다. `alert`와 `block` 판단은 `xdr/alerts.log`에 한 줄씩 추가됩니다. deny 후보 파일은 실행 시각에 따라 만료가 달라져 Git에서 제외됩니다.
 
-응답 모듈은 `appendDenyCandidates(existingRules, candidates)` 어댑터도 내보냅니다. 이는 기존 ZTNA 거부 규칙 배열을 보존하며 후보를 덧붙이는 연결 지점입니다. 이 자료실에는 운영 ZTNA 런타임이 없으므로 로컬 fixture 실행은 실제 PC 차단이나 운영 경보 전달을 뜻하지 않습니다.
+응답 모듈은 `appendDenyCandidates(existingRules, candidates)` 어댑터를 내보냅니다. 추가로 `ztna-gate.mjs`의 `applyBruteForceGate`는 ZTNA 앞단에서 확인한 `verifiedSourceAddress`, 기존 ZTNA 판정, 활성 후보 규칙을 받아 판정에 보조 차단을 적용합니다. 기존 판정이 `allow`일 때만 일치하는 미만료 규칙으로 `deny`를 덧붙이고, 기존 `deny`·`step_up`은 그대로 보존합니다. 실제 앞단은 브라우저가 보낸 IP가 아니라 연결에서 확인한 주소를 넘겨야 합니다.
+
+이 저장소에는 운영 ZTNA 런타임이 없으므로 이 어댑터는 호출 가능한 연결 모듈이며, 로컬 fixture 실행만으로 실제 PC 차단이나 운영 경보 전달을 뜻하지 않습니다. 운영 판정기가 이 함수를 호출하고 반환된 보조 판정을 실제 접속 경로에서 적용해야 합니다.

@@ -50,5 +50,5 @@ PowerShell 실행 결과 (2026-12-07): 배포 정적 경로는 `일치 없음`, 
 
 `xdr/brute-force/read-alerts.mjs`는 가상 Wazuh fixture 28건에서 안전한 요약 필드만 읽습니다. `patterns.json`과 독립 `decide.mjs`는 MITRE ATT&CK T1110에 근거해 같은 주소의 짧은 시간 대량 실패와 여러 계정에 같은 비밀번호 시도를 분류합니다. `respond.mjs`는 확신도 0.85 이상의 명확한 차단 후보에만 15분 만료와 근거 경보 번호를 붙이고, 알림·차단 판단을 `xdr/alerts.log`에 기록합니다. 만료 시각이 실행 시각에 따라 바뀌는 `deny-rules.json`은 생성물이며 Git에는 올리지 않습니다.
 
-재실행은 저장소 루트에서 `npm run xdr:run -- brute-force` 다음 `node xdr/brute-force/respond.mjs`입니다. 이 실행은 가상 경보의 로컬 연습이며 실제 Wazuh 전달이나 운영 ZTNA 접속 차단을 증명하지 않습니다. 기존 `src/decider.mjs` 규칙은 변경하지 않았습니다.
+재실행은 저장소 루트에서 `npm run xdr:run -- brute-force` 다음 `node xdr/brute-force/respond.mjs`입니다. `xdr/brute-force/ztna-gate.mjs`의 `applyBruteForceGate`는 검증된 네트워크 출발 주소와 기존 판정을 받아 만료된 후보는 무시하고, 기존 `allow`에만 임시 `deny`를 추가합니다. 운영 앞단에서 이 모듈을 호출하고 결과를 접속 경로에 적용해야 실제 차단이 됩니다. 이 저장소만의 가상 경보 실행은 실제 Wazuh 전달이나 운영 ZTNA 접속 차단을 증명하지 않으며, 기존 `src/decider.mjs` 규칙은 변경하지 않았습니다.
 
