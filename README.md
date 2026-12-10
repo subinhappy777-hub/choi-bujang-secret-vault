@@ -52,3 +52,9 @@ PowerShell 실행 결과 (2026-12-07): 배포 정적 경로는 `일치 없음`, 
 
 재실행은 저장소 루트에서 `npm run xdr:run -- brute-force` 다음 `node xdr/brute-force/respond.mjs`입니다. `xdr/brute-force/ztna-gate.mjs`의 `applyBruteForceGate`는 검증된 네트워크 출발 주소와 기존 판정을 받아 만료된 후보는 무시하고, 기존 `allow`에만 임시 `deny`를 추가합니다. 운영 앞단에서 이 모듈을 호출하고 결과를 접속 경로에 적용해야 실제 차단이 됩니다. 이 저장소만의 가상 경보 실행은 실제 Wazuh 전달이나 운영 ZTNA 접속 차단을 증명하지 않으며, 기존 `src/decider.mjs` 규칙은 변경하지 않았습니다.
 
+## 보너스 XDR · 웹 주입
+
+`xdr/web-injection/read-alerts.mjs`는 웹 주입 가상 경보 26건에서 안전한 요약 필드만 읽습니다. `patterns.json`과 독립 `decide.mjs`는 MITRE ATT&CK T1190 근거의 요청 인자 SQL 구문, 스크립트 태그, 경로 거슬러 올라가기 반복을 분류합니다. 명확한 반복만 block하고 단발·약한 신호는 alert, 정상·근거 없는 입력은 record로 남깁니다.
+
+재실행은 `npm run xdr:run -- web-injection` 다음 `node xdr/web-injection/respond.mjs`입니다. 응답은 확신도 0.85 이상 block만 15분 임시 규칙으로 만들어 기존 보조 게이트 규칙 형식에 맞춥니다. 기존 `src/decider.mjs`는 변경하지 않았고, 로컬 가상 경보 실행은 실제 운영 ZTNA 차단을 증명하지 않습니다.
+

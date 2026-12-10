@@ -61,3 +61,9 @@ node scripts/xdr-run.mjs brute-force
 응답 모듈은 `appendDenyCandidates(existingRules, candidates)` 어댑터를 내보냅니다. 추가로 `ztna-gate.mjs`의 `applyBruteForceGate`는 ZTNA 앞단에서 확인한 `verifiedSourceAddress`, 기존 ZTNA 판정, 활성 후보 규칙을 받아 판정에 보조 차단을 적용합니다. 기존 판정이 `allow`일 때만 일치하는 미만료 규칙으로 `deny`를 덧붙이고, 기존 `deny`·`step_up`은 그대로 보존합니다. 실제 앞단은 브라우저가 보낸 IP가 아니라 연결에서 확인한 주소를 넘겨야 합니다.
 
 이 저장소에는 운영 ZTNA 런타임이 없으므로 이 어댑터는 호출 가능한 연결 모듈이며, 로컬 fixture 실행만으로 실제 PC 차단이나 운영 경보 전달을 뜻하지 않습니다. 운영 판정기가 이 함수를 호출하고 반환된 보조 판정을 실제 접속 경로에서 적용해야 합니다.
+
+## 웹 주입 보너스
+
+`xdr/web-injection/read-alerts.mjs`는 웹 주입 가상 경보에서 시각·출발 주소·계정·규칙 수준·설명만 추리고, 자격 증명처럼 보이는 문자열은 가립니다. `patterns.json`과 독립 `decide.mjs`는 MITRE ATT&CK T1190 근거의 SQL 구문, 스크립트 태그, 경로 거슬러 올라가기 표식을 판정합니다. 같은 주소에서 한 표식이 8회 이상 반복된 명확한 경우만 `block`, 단발 등 애매한 표식은 `alert`, 나머지는 `record`입니다.
+
+`npm run xdr:run -- web-injection`은 `result.json`을 생성합니다. 이어 `node xdr/web-injection/respond.mjs`는 확신도 0.85 이상인 block 후보만 만료 15분·근거 경보 번호와 함께 `xdr/web-injection/deny-rules.json`으로 출력하고 `xdr/alerts.log`에 block·alert 한 줄을 덧붙입니다. 이 후보도 기존 `xdr/brute-force/ztna-gate.mjs`가 받는 규칙 형식이라 같은 보조 게이트에서 쓸 수 있습니다. 실제 접속 차단에는 운영 ZTNA 앞단의 호출·적용이 별도로 필요합니다.
