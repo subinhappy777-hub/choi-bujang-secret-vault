@@ -46,3 +46,9 @@ PowerShell 실행 결과 (2026-12-07): 배포 정적 경로는 `일치 없음`, 
 
 `src/decider.mjs`와 `src/detect.mjs`의 로컬 시험은 반 엔진이나 운영 심판의 결과가 아닙니다. 1단계 이후 제출 묶음 계약 `aleph.defense.submission.v2`는 `scripts/bundle.mjs`에 남아 있으며, 코딩 도구가 해당 단계의 최신 배포 주소와 Git 원격을 맞춘 뒤 사용합니다.
 
+## 보너스 XDR · 무차별 로그인
+
+`xdr/brute-force/read-alerts.mjs`는 가상 Wazuh fixture 28건에서 안전한 요약 필드만 읽습니다. `patterns.json`과 독립 `decide.mjs`는 MITRE ATT&CK T1110에 근거해 같은 주소의 짧은 시간 대량 실패와 여러 계정에 같은 비밀번호 시도를 분류합니다. `respond.mjs`는 확신도 0.85 이상의 명확한 차단 후보에만 15분 만료와 근거 경보 번호를 붙이고, 알림·차단 판단을 `xdr/alerts.log`에 기록합니다. 만료 시각이 실행 시각에 따라 바뀌는 `deny-rules.json`은 생성물이며 Git에는 올리지 않습니다.
+
+재실행은 저장소 루트에서 `npm run xdr:run -- brute-force` 다음 `node xdr/brute-force/respond.mjs`입니다. 이 실행은 가상 경보의 로컬 연습이며 실제 Wazuh 전달이나 운영 ZTNA 접속 차단을 증명하지 않습니다. 기존 `src/decider.mjs` 규칙은 변경하지 않았습니다.
+

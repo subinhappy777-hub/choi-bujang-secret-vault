@@ -49,3 +49,13 @@ node scripts/xdr-run.mjs brute-force
 - `xdr/alerts.log` 기록과 판정기 연결은 `respond.mjs` 같은 다른 파일에서 합니다. `decide.mjs` 는 판단 결과만 돌려줍니다.
 
 인터넷을 끈 상태에서 `npm run xdr:run -- <moduleKey>` 를 돌려도 같은 결과가 나오면 심판에서도 같은 결과가 나옵니다.
+
+## 무차별 로그인 보너스
+
+`xdr/brute-force/read-alerts.mjs`는 `brute-force.json`의 시각·출발 주소·계정·규칙 수준·설명만 추립니다. 자격 증명처럼 보이는 문자열은 가린 뒤 한 경보당 한 JSON 줄을 출력합니다. 확인용 모듈이며 판정기에서 불러오지 않습니다.
+
+`xdr/brute-force/patterns.json`은 MITRE ATT&CK T1110에 근거한 짧은 시간의 같은 주소 실패 연속과 여러 계정에 같은 비밀번호 시도를 기록합니다. `decide.mjs`는 이 두 패턴을 파일 맨 위 상수로 보유하며 외부 모듈·파일·네트워크를 쓰지 않습니다. 명확한 대량 실패만 `block`, 시간이나 수량이 덜 분명한 반복 실패는 `alert`, 성공·일반 이벤트는 `record`로 분류합니다.
+
+`node scripts/xdr-run.mjs brute-force` 또는 `npm run xdr:run -- brute-force`는 `result.json`을 만듭니다. 이어서 `node xdr/brute-force/respond.mjs`를 실행하면 `block` 후보 가운데 확신도 0.85 이상이며 정상 이벤트와 주소가 겹치지 않는 항목만 15분 만료·근거 경보 번호와 함께 `deny-rules.json`에 씁니다. `alert`와 `block` 판단은 `xdr/alerts.log`에 한 줄씩 추가됩니다. deny 후보 파일은 실행 시각에 따라 만료가 달라져 Git에서 제외됩니다.
+
+응답 모듈은 `appendDenyCandidates(existingRules, candidates)` 어댑터도 내보냅니다. 이는 기존 ZTNA 거부 규칙 배열을 보존하며 후보를 덧붙이는 연결 지점입니다. 이 자료실에는 운영 ZTNA 런타임이 없으므로 로컬 fixture 실행은 실제 PC 차단이나 운영 경보 전달을 뜻하지 않습니다.
